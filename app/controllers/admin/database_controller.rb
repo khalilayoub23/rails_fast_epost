@@ -64,19 +64,13 @@ module Admin
         "PGPASSWORD" => db_config[:password].to_s
       }
 
-      cmd = [
-        "pg_dump",
-        "-h", (db_config[:host] || "localhost").to_s,
-        "-p", (db_config[:port] || 5432).to_s,
-        "-U", db_config[:username].to_s,
-        "-d", db_name.to_s,
-        "-f", backup_file.to_s,
-        "--no-owner",
-        "--no-acl"
-      ]
+      host = (db_config[:host] || "localhost").to_s
+      port = (db_config[:port] || 5432).to_s
+      username = db_config[:username].to_s
 
-      # Pass arguments separately so no shell parses them.
-      success = system(env, *cmd)
+      # Pass each argument separately so no shell parses them.
+      success = system(env, "pg_dump", "-h", host, "-p", port, "-U", username,
+                       "-d", db_name.to_s, "-f", backup_file.to_s, "--no-owner", "--no-acl")
 
       if success && File.exist?(backup_file)
         send_file backup_file,
