@@ -215,11 +215,21 @@ class ApplicationController < ActionController::Base
   protected
 
   # Permit additional Devise params so user roles/types persist on sign up & edit
+  # A role is only accepted from the form when it is one people may pick for themselves.
+  # Staff roles (admin, manager, carrier, messenger, ...) are granted by staff, never by the form.
   def configure_permitted_parameters
-    extra_keys = [ :full_name, :phone, :role, :user_type, :preferred_language ]
+    extra_keys = [ :full_name, :phone, :user_type, :preferred_language ]
+    extra_keys << :role if self_service_role_requested?
 
     devise_parameter_sanitizer.permit(:sign_up, keys: extra_keys)
     devise_parameter_sanitizer.permit(:account_update, keys: extra_keys)
+  end
+
+  def self_service_role_requested?
+    user_params = params[:user]
+    return false unless user_params.respond_to?(:key?)
+
+    User::SELF_SERVICE_ROLES.include?(user_params[:role].to_s)
   end
 
   def current_carrier_context
