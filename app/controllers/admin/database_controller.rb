@@ -66,16 +66,17 @@ module Admin
 
       cmd = [
         "pg_dump",
-        "-h", db_config[:host] || "localhost",
+        "-h", (db_config[:host] || "localhost").to_s,
         "-p", (db_config[:port] || 5432).to_s,
-        "-U", db_config[:username],
-        "-d", db_name,
+        "-U", db_config[:username].to_s,
+        "-d", db_name.to_s,
         "-f", backup_file.to_s,
         "--no-owner",
         "--no-acl"
-      ].join(" ")
+      ]
 
-      success = system(env, cmd)
+      # Pass arguments separately so no shell parses them.
+      success = system(env, *cmd)
 
       if success && File.exist?(backup_file)
         send_file backup_file,
