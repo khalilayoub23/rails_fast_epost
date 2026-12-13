@@ -54,6 +54,7 @@ failed_task:
   failed_attempts: 1
   last_failure_note: 'Recipient was not home'
   barcode: 'FAILED001'
+  delivery_time: <%= Time.current %>
   awaiting_customer_response: true
   stored_until: <%= 2.days.from_now %>
   published: true
