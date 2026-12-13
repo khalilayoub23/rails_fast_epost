@@ -327,24 +327,30 @@ class Task < ApplicationRecord
       transitions from: :postponed, to: :pending
     end
 
-    event :ship do
-      transitions from: :pending, to: :in_transit, after: :notify_customer_shipped
+    # Side effects are event-level `after` callbacks: AASM runs those once the new status is set
+    # and saved. As transition `after` callbacks they ran before the status changed, so
+    # StatusChanged saw old == new status and silently sent nothing.
+    event :ship, after: :notify_customer_shipped do
+      transitions from: :pending, to: :in_transit
     end
 
-    event :deliver do
-      transitions from: :in_transit, to: :delivered, after: :notify_customer_delivered
+    event :deliver, after: :notify_customer_delivered do
+      transitions from: :in_transit, to: :delivered
     end
 
-    event :mark_failed do
-      transitions from: [ :postponed, :pending, :in_transit ], to: :failed, after: [ :notify_customer_failed, :handle_failed_attempt ]
+    # handle_failed_attempt also runs after the status is saved, so its return_to_sender! after
+    # the last allowed attempt moves the parcel from failed to returned instead of being
+    # overwritten with "failed" when the event saves.
+    event :mark_failed, after: [ :notify_customer_failed, :handle_failed_attempt ] do
+      transitions from: [ :postponed, :pending, :in_transit ], to: :failed
     end
 
-    event :return_to_sender do
-      transitions from: [ :failed, :in_transit ], to: :returned, after: :notify_customer_returned
+    event :return_to_sender, after: :notify_customer_returned do
+      transitions from: [ :failed, :in_transit ], to: :returned
     end
 
-    event :retry_delivery do
-      transitions from: [ :failed, :returned ], to: :in_transit, after: :notify_customer_retry
+    event :retry_delivery, after: :notify_customer_retry do
+      transitions from: [ :failed, :returned ], to: :in_transit
     end
   end
 
