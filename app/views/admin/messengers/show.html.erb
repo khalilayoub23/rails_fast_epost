@@ -97,15 +97,30 @@
       <li class="flex items-center justify-between"><span>Delivered</span><span class="font-semibold text-white"><%= @task_stats[:delivered] %></span></li>
     </ul>
 
-    <% if @messenger.current_location.present? %>
+    <% if @messenger.latitude.present? && @messenger.longitude.present? %>
       <div class="mt-5 rounded-xl border border-white/10 bg-white/5 p-4">
         <h3 class="text-sm font-semibold text-white mb-2">Current Location</h3>
         <p class="text-sm text-slate-200">
-          Lat: <%= @messenger.current_location["latitude"] %><br>
-          Lng: <%= @messenger.current_location["longitude"] %>
+          Lat: <%= @messenger.latitude %><br>
+          Lng: <%= @messenger.longitude %>
+          <% if @messenger.location_updated_at %>
+            <br><span class="text-xs text-slate-400">Updated <%= time_ago_in_words(@messenger.location_updated_at) %> ago</span>
+          <% end %>
         </p>
       </div>
     <% end %>
+
+    <div class="mt-5 rounded-xl border border-white/10 bg-white/5 p-4">
+      <h3 class="text-sm font-semibold text-white mb-2">Phone App</h3>
+      <p class="text-sm text-slate-200">
+        <% if @messenger.user.present? %>
+          Login: <%= @messenger.user.email %><br>
+          Phones registered for alerts: <%= @messenger.devices.count %>
+        <% else %>
+          No app login yet. Edit this messenger and set an app password.
+        <% end %>
+      </p>
+    </div>
   </div>
 </div>
 

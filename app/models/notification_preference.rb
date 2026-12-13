@@ -2,7 +2,8 @@ class NotificationPreference < ApplicationRecord
   CHANNELS = {
     email: 0,
     sms: 1,
-    in_app: 2
+    in_app: 2,
+    push: 3
   }.freeze
 
   belongs_to :notifiable, polymorphic: true
