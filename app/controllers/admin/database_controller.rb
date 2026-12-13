@@ -64,18 +64,13 @@ module Admin
         "PGPASSWORD" => db_config[:password].to_s
       }
 
-      cmd = [
-        "pg_dump",
-        "-h", db_config[:host] || "localhost",
-        "-p", (db_config[:port] || 5432).to_s,
-        "-U", db_config[:username],
-        "-d", db_name,
-        "-f", backup_file.to_s,
-        "--no-owner",
-        "--no-acl"
-      ].join(" ")
+      host = (db_config[:host] || "localhost").to_s
+      port = (db_config[:port] || 5432).to_s
+      username = db_config[:username].to_s
 
-      success = system(env, cmd)
+      # Pass each argument separately so no shell parses them.
+      success = system(env, "pg_dump", "-h", host, "-p", port, "-U", username,
+                       "-d", db_name.to_s, "-f", backup_file.to_s, "--no-owner", "--no-acl")
 
       if success && File.exist?(backup_file)
         send_file backup_file,
@@ -88,6 +83,23 @@ module Admin
     end
 
     private
+
+    # Table name => model class, built only from the app's own models.
+    # A table name from the request is looked up here and never turned into
+    # a constant, so it can't load an arbitrary class.
+    def exportable_models
+      @exportable_models ||= begin
+        Rails.application.eager_load! unless Rails.application.config.eager_load
+        ApplicationRecord.descendants
+          .reject(&:abstract_class?)
+          .select(&:table_exists?)
+          .index_by(&:table_name)
+      end
+    end
+
+    def model_for_table(table)
+      exportable_models[table.to_s]
+    end
 
     def export_sql(table = nil)
       timestamp = Time.current.strftime("%Y%m%d_%H%M%S")
@@ -112,15 +124,15 @@ module Admin
         return
       end
 
-      model_class = table.singularize.camelize.constantize
+      model_class = model_for_table(table)
+      return redirect_to(admin_database_path, alert: "Invalid table name") unless model_class
+
       csv_data = generate_csv(model_class)
 
       send_data csv_data,
-        filename: "#{table}_#{Time.current.strftime('%Y%m%d_%H%M%S')}.csv",
+        filename: "#{model_class.table_name}_#{Time.current.strftime('%Y%m%d_%H%M%S')}.csv",
         type: "text/csv",
         disposition: "attachment"
-    rescue NameError
-      redirect_to admin_database_path, alert: "Invalid table name"
     end
 
     def export_json(table)
@@ -129,49 +141,44 @@ module Admin
         return
       end
 
-      model_class = table.singularize.camelize.constantize
+      model_class = model_for_table(table)
+      return redirect_to(admin_database_path, alert: "Invalid table name") unless model_class
+
       data = model_class.all.as_json
 
       send_data JSON.pretty_generate(data),
-        filename: "#{table}_#{Time.current.strftime('%Y%m%d_%H%M%S')}.json",
+        filename: "#{model_class.table_name}_#{Time.current.strftime('%Y%m%d_%H%M%S')}.json",
         type: "application/json",
         disposition: "attachment"
-    rescue NameError
-      redirect_to admin_database_path, alert: "Invalid table name"
     end
 
     def export_table_sql(table)
-      model_class = table.singularize.camelize.constantize
-      records = model_class.all
+      model_class = model_for_table(table)
+      return "-- Error: Invalid table name" unless model_class
 
-      sql = "-- Export of #{table} table\n"
+      connection = model_class.connection
+      quoted_table = connection.quote_table_name(model_class.table_name)
+
+      sql = "-- Export of #{model_class.table_name} table\n"
       sql += "-- Generated at #{Time.current}\n\n"
 
-      records.each do |record|
-        columns = record.attributes.keys.join(", ")
-        values = record.attributes.values.map { |v| ActiveRecord::Base.connection.quote(v) }.join(", ")
-        sql += "INSERT INTO #{table} (#{columns}) VALUES (#{values});\n"
+      model_class.all.each do |record|
+        columns = record.attributes.keys.map { |c| connection.quote_column_name(c) }.join(", ")
+        values = record.attributes.values.map { |v| connection.quote(v) }.join(", ")
+        sql += "INSERT INTO #{quoted_table} (#{columns}) VALUES (#{values});\n"
       end
 
       sql
-    rescue NameError
-      "-- Error: Invalid table name"
     end
 
     def export_full_sql
       sql = "-- Full database export\n"
       sql += "-- Generated at #{Time.current}\n\n"
 
-      ActiveRecord::Base.connection.tables.each do |table|
-        next if table == "schema_migrations" || table == "ar_internal_metadata"
-
-        begin
-          model_class = table.singularize.camelize.constantize
-          sql += "\n-- Table: #{table}\n"
-          sql += export_table_sql(table)
-        rescue NameError
-          # Skip tables without models
-        end
+      # Tables without a model (and Rails' internal tables) are skipped.
+      exportable_models.keys.sort.each do |table|
+        sql += "\n-- Table: #{table}\n"
+        sql += export_table_sql(table)
       end
 
       sql
@@ -206,14 +213,12 @@ module Admin
       end
 
       begin
-        # Whitelist allowed tables for import
-        allowed_tables = ActiveRecord::Base.connection.tables
-        unless allowed_tables.include?(table)
+        model_class = model_for_table(table)
+        unless model_class
           redirect_to admin_database_path, alert: "Invalid table name"
           return
         end
 
-        model_class = table.singularize.camelize.constantize
         require "csv"
 
         csv_content = file.read
@@ -226,8 +231,6 @@ module Admin
         end
 
         redirect_to admin_database_path, notice: "Successfully imported #{imported} records into #{table}"
-      rescue NameError
-        redirect_to admin_database_path, alert: "Invalid table name"
       rescue => e
         redirect_to admin_database_path, alert: "Import failed: #{e.message}"
       end

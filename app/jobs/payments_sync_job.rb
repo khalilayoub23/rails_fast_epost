@@ -3,8 +3,8 @@ class PaymentsSyncJob < ApplicationJob
 
   queue_as :default
 
-  # Automatically retry the job on failure
-  retry_on StandardError, wait: :exponentially_longer, attempts: 5
+  # Retry with polynomial backoff (:exponentially_longer was removed in Rails 7.2)
+  retry_on StandardError, wait: :polynomially_longer, attempts: 5
 
   def perform
     Payment.where(provider: "stripe", gateway_status: :pending).find_each(batch_size: 100) do |payment|

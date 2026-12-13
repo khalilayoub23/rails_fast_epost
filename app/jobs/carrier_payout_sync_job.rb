@@ -3,7 +3,7 @@ class CarrierPayoutSyncJob < ApplicationJob
 
   queue_as :default
 
-  retry_on StandardError, wait: :exponentially_longer, attempts: 5
+  retry_on StandardError, wait: :polynomially_longer, attempts: 5
 
   def perform(purge: false)
     CarrierPayoutSync.call(purge: purge)
