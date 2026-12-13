@@ -96,3 +96,10 @@ persistence_user:
   encrypted_password: <%= Devise::Encryptor.digest(User, 'password123') %>
   role: sender
   user_type: sender
+
+messenger_app_user:
+  email: mike.app@fastdelivery.com
+  encrypted_password: <%= Devise::Encryptor.digest(User, 'password123') %>
+  role: messenger
+  user_type: courier
+  full_name: Mike Johnson

@@ -122,8 +122,8 @@ module Admin
       latitude = params[:latitude]
       longitude = params[:longitude]
 
-      if latitude.present? && longitude.present?
-        @messenger.update_location!(latitude: latitude.to_f, longitude: longitude.to_f)
+      if latitude.present? && longitude.present? && valid_coordinates?(latitude, longitude)
+        @messenger.update_location!(latitude: latitude, longitude: longitude)
 
         respond_to do |format|
           format.html { redirect_to admin_messenger_path(@messenger), notice: "Location updated." }
@@ -139,6 +139,12 @@ module Admin
 
     private
 
+    def valid_coordinates?(latitude, longitude)
+      Float(latitude).between?(-90, 90) && Float(longitude).between?(-180, 180)
+    rescue ArgumentError, TypeError
+      false
+    end
+
     def set_messenger
       @messenger = Messenger.find(params[:id])
     end
@@ -147,7 +153,7 @@ module Admin
       params.require(:messenger).permit(
         :name, :email, :phone, :carrier_id, :status, :vehicle_type,
         :license_plate, :license_number, :employee_id,
-        :secondary_phone, :emergency_contact, :notes,
+        :secondary_phone, :emergency_contact, :notes, :app_password,
         working_hours: [ :monday, :tuesday, :wednesday, :thursday, :friday, :saturday, :sunday ]
       )
     end

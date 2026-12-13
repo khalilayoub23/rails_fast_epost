@@ -1,0 +1,11 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+captures/
+# Firebase config and signing keys are added in CI from GitHub secrets, never committed.
+app/google-services.json
+*.jks
+*.keystore

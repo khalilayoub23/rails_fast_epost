@@ -97,4 +97,19 @@ class TaskPdfPacketServiceTest < ActiveSupport::TestCase
       old_value.nil? ? ENV.delete(key) : ENV[key] = old_value
     end
   end
+
+  test "the recipient signature box stays empty until the recipient has signed" do
+    service = TaskPdfPacketService.new(task: @task, trigger: :delivered)
+
+    service.stub(:sender_signature_data_url, "data:image/png;base64,c2VuZGVy") do
+      service.stub(:carrier_signature_data_url, "data:image/png;base64,Y2Fycmllcg==") do
+        service.stub(:recipient_signature_data_url, nil) do
+          variables = service.send(:template_variables)
+
+          assert_equal "data:image/png;base64,c2VuZGVy", variables["sender_signature"]
+          assert_nil variables["recipient_signature"], "another person's signature must not fill the recipient box"
+        end
+      end
+    end
+  end
 end

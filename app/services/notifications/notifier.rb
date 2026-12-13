@@ -17,6 +17,11 @@ module Notifications
       sms_contactable?(record) && channel_enabled?(record, :sms)
     end
 
+    # Push goes to phones running the messenger app; it is on unless the messenger turns it off.
+    def push_allowed?(record)
+      record.present? && record.respond_to?(:devices) && record.devices.exists? && channel_enabled?(record, :push)
+    end
+
     def contactable?(record)
       record.present? && record.respond_to?(:email) && record.email.present?
     end
@@ -29,7 +34,7 @@ module Notifications
       return false if record.blank?
 
       preference = NotificationPreference.lookup(record, channel)
-      default_enabled = channel == :email
+      default_enabled = channel.in?([ :email, :push ])
 
       if preference.nil?
         return default_enabled
@@ -44,6 +49,10 @@ module Notifications
 
     def deliver_sms(recipient:, message_type:, body:)
       Notifications::Delivery.sms(recipient: recipient, message_type: message_type, body: body)
+    end
+
+    def deliver_push(recipient:, message_type:, data:, notification: nil, ttl: 3600)
+      Notifications::Delivery.push(recipient: recipient, message_type: message_type, data: data, notification: notification, ttl: ttl)
     end
   end
 end

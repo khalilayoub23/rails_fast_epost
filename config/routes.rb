@@ -170,6 +170,18 @@ Rails.application.routes.draw do
         get "track/:barcode", to: "tracking#show"
       end
 
+      # Messenger phone app (bearer token auth)
+      namespace :messenger_app, path: "messenger" do
+        post "session", to: "sessions#create"
+        delete "session", to: "sessions#destroy"
+        get "me", to: "profiles#show"
+        patch "status", to: "statuses#update"
+        post "location", to: "locations#create"
+        post "devices", to: "devices#create"
+        delete "devices", to: "devices#destroy"
+        get "tasks", to: "tasks#index"
+      end
+
       namespace :carriers do
         resources :tasks, only: [ :index, :update ]
         resources :payouts, only: [ :index, :show ]

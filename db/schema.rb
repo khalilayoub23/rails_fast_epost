@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_02_07_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_200200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -40,6 +40,18 @@ ActiveRecord::Schema[8.0].define(version: 2026_02_07_220000) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "api_tokens", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "token_digest", null: false
+    t.string "name"
+    t.datetime "last_used_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token_digest"], name: "index_api_tokens_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_api_tokens_on_user_id"
   end
 
   create_table "audit_logs", force: :cascade do |t|
@@ -262,6 +274,18 @@ ActiveRecord::Schema[8.0].define(version: 2026_02_07_220000) do
     t.index ["specialization"], name: "index_lawyers_on_specialization"
   end
 
+  create_table "messenger_devices", force: :cascade do |t|
+    t.bigint "messenger_id", null: false
+    t.string "token", null: false
+    t.string "platform", default: "android", null: false
+    t.string "app_version"
+    t.datetime "last_seen_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["messenger_id"], name: "index_messenger_devices_on_messenger_id"
+    t.index ["token"], name: "index_messenger_devices_on_token", unique: true
+  end
+
   create_table "messengers", force: :cascade do |t|
     t.string "name", null: false
     t.string "email"
@@ -279,9 +303,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_02_07_220000) do
     t.text "notes"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "user_id"
     t.index ["carrier_id"], name: "index_messengers_on_carrier_id"
     t.index ["employee_id"], name: "index_messengers_on_employee_id"
     t.index ["status"], name: "index_messengers_on_status"
+    t.index ["user_id"], name: "index_messengers_on_user_id", unique: true
     t.index ["vehicle_type"], name: "index_messengers_on_vehicle_type"
   end
 
@@ -688,6 +714,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_02_07_220000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "api_tokens", "users", on_delete: :cascade
   add_foreign_key "audit_logs", "deliveries"
   add_foreign_key "audit_logs", "users"
   add_foreign_key "carrier_memberships", "carriers"
@@ -709,7 +736,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_02_07_220000) do
   add_foreign_key "forms", "customers", on_delete: :cascade
   add_foreign_key "forms", "form_templates", on_delete: :nullify
   add_foreign_key "forms", "tasks"
+  add_foreign_key "messenger_devices", "messengers", on_delete: :cascade
   add_foreign_key "messengers", "carriers"
+  add_foreign_key "messengers", "users"
   add_foreign_key "payments", "tasks", on_delete: :cascade
   add_foreign_key "payments_tasks", "payments", on_delete: :cascade
   add_foreign_key "payments_tasks", "tasks", on_delete: :cascade

@@ -22,6 +22,10 @@ class User < ApplicationRecord
 
   has_one_attached :saved_signature
 
+  # Messenger record this login belongs to, for users with the messenger role.
+  has_one :messenger_profile, class_name: "Messenger", inverse_of: :user, dependent: :nullify
+  has_many :api_tokens, dependent: :destroy
+
   # Role-based access control
   enum :role, {
     manager: "manager",
@@ -33,8 +37,13 @@ class User < ApplicationRecord
     carrier: "carrier",
     sender: "sender",
     lawyer: "lawyer",
-    ecommerce_seller: "ecommerce_seller"
+    ecommerce_seller: "ecommerce_seller",
+    messenger: "messenger"
   }, prefix: true
+
+  # Roles a person may pick for themselves when signing up or editing their profile.
+  # Every other role is granted by staff.
+  SELF_SERVICE_ROLES = %w[sender lawyer ecommerce_seller].freeze
 
   enum :user_type, {
     sender: 0,

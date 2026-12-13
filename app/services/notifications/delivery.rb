@@ -38,7 +38,45 @@ module Notifications
         )
       end
 
+      # Sends to every phone the recipient has registered. Tokens FCM no longer knows are removed.
+      def push(recipient:, message_type:, data:, notification: nil, ttl: 3600)
+        recipient.devices.find_each do |device|
+          push_to_device(device, recipient: recipient, message_type: message_type, data: data, notification: notification, ttl: ttl)
+        end
+      end
+
       private
+
+      def push_to_device(device, recipient:, message_type:, data:, notification:, ttl:)
+        response = PushDelivery.deliver!(token: device.token, data: data, notification: notification, ttl: ttl)
+
+        if response.status == :unregistered
+          device.destroy
+          status_value = NotificationLog::STATUSES[:failed]
+          metadata = { device_id: device.id, error: "device token no longer registered; removed" }
+        else
+          status_value = response.status == :skipped ? NotificationLog::STATUSES[:skipped] : NotificationLog::STATUSES[:sent]
+          metadata = { device_id: device.id, data_type: data[:type] || data["type"] }
+        end
+
+        NotificationLog.record!(
+          message_type: message_type,
+          channel: :push,
+          status: status_value,
+          notifiable: recipient,
+          provider_message_id: response.message_id,
+          metadata: metadata
+        )
+      rescue StandardError => e
+        NotificationLog.record!(
+          message_type: message_type,
+          channel: :push,
+          status: NotificationLog::STATUSES[:failed],
+          notifiable: recipient,
+          metadata: { device_id: device.id, error: e.message }
+        )
+        Rails.logger.error "[NotificationService] PUSH delivery failed: #{e.message}"
+      end
 
       def deliver(mailer, channel:, message_type:, notifiable:)
         yield

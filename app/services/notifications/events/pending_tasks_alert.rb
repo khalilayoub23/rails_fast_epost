@@ -14,8 +14,25 @@ module Notifications
         recipients = messenger_list
         return if recipients.empty?
 
-        emails = recipients.select { |m| email_allowed?(m) }
-        sms_targets = recipients.select { |m| sms_allowed?(m) }
+        # Messengers with the phone app get a push notification; the others keep email and SMS.
+        push_targets, other_targets = recipients.partition { |m| push_allowed?(m) }
+
+        push_targets.each do |m|
+          deliver_push(
+            recipient: m,
+            message_type: message_type,
+            data: {
+              type: "pending_tasks",
+              count: tasks.count,
+              title: "#{tasks.count} #{'task'.pluralize(tasks.count)} waiting for a messenger",
+              body: "Open the app to see them."
+            },
+            ttl: 1.hour
+          )
+        end
+
+        emails = other_targets.select { |m| email_allowed?(m) }
+        sms_targets = other_targets.select { |m| sms_allowed?(m) }
 
         emails.each do |m|
           deliver_email(TaskMailer.pending_tasks_alert(m, tasks), message_type: message_type, notifiable: m)
