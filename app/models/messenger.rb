@@ -49,6 +49,16 @@ class Messenger < ApplicationRecord
     })
   end
 
+  # True when the messenger has never reported a location, or last reported it before cutoff.
+  def location_stale?(cutoff)
+    reported_at = current_location.is_a?(Hash) ? (current_location["updated_at"] || current_location[:updated_at]) : nil
+    return true if reported_at.blank?
+
+    Time.zone.parse(reported_at.to_s) < cutoff
+  rescue ArgumentError
+    true
+  end
+
   def calculate_on_time_rate
     return 0.0 if total_deliveries.zero?
 

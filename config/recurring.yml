@@ -14,3 +14,12 @@ production:
     queue: default
     schedule: every 15 minutes
 
+  pending_tasks_alert:
+    class: PendingTasksAlertJob
+    queue: default
+    schedule: every hour
+
+  location_update_reminder:
+    class: LocationUpdateReminderJob
+    queue: default
+    schedule: every 30 minutes
