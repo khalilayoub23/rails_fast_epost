@@ -186,4 +186,28 @@ class TaskTest < ActiveSupport::TestCase
     assert_equal location[:lng], event.metadata["location"]["lng"]
     assert_equal 1, event.metadata["attempt_number"]
   end
+
+  test "status change emails the customer with the new status" do
+    task = tasks(:task_one)
+    task.update_columns(status: Task.statuses[:pending])
+    ActionMailer::Base.deliveries.clear
+
+    task.ship!
+
+    mail = ActionMailer::Base.deliveries.find { |m| m.to == [ task.customer.email ] }
+    assert mail, "expected a status email to #{task.customer.email}"
+    assert_match "In Transit", mail.subject
+  end
+
+  test "a failed attempt past the limit returns the parcel to the sender" do
+    task = tasks(:task_one)
+    task.update_columns(status: Task.statuses[:in_transit], failed_attempts: Task::MAX_FAILED_ATTEMPTS)
+
+    task.mark_failed!
+
+    task.reload
+    assert task.returned?
+    assert_equal Task::MAX_FAILED_ATTEMPTS + 1, task.failed_attempts
+    assert_not task.awaiting_customer_response?
+  end
 end

@@ -1,0 +1,68 @@
+name: Deploy
+
+# Deploys main with Kamal after CI passes on it.
+#
+# It stays off until all of this is in place:
+#   1. config/deploy.yml has the real server IP, domain (proxy.host), image and registry user
+#      instead of the Kamal template values (192.168.0.1, app.example.com, your-user).
+#   2. Repository secrets: KAMAL_SSH_PRIVATE_KEY (a key that can SSH to the server),
+#      KAMAL_REGISTRY_PASSWORD (registry access token), RAILS_MASTER_KEY (contents of config/master.key).
+#   3. Repository variable KAMAL_DEPLOY_ENABLED set to "true".
+# Until step 3 the job is skipped; if step 1 is missed the job stops before deploying.
+
+on:
+  workflow_run:
+    workflows: [ CI ]
+    types: [ completed ]
+    branches: [ main ]
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: >-
+      vars.KAMAL_DEPLOY_ENABLED == 'true' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout the commit CI tested
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Stop if config/deploy.yml still has template values
+        run: |
+          if grep -nE '192\.168\.0\.1|app\.example\.com|your-user' config/deploy.yml; then
+            echo "::error file=config/deploy.yml::Replace the Kamal template values shown above with the real server, domain and registry user."
+            exit 1
+          fi
+
+      - name: Set up Ruby
+        uses: ./.github/actions/setup-rails
+
+      - name: Load the deploy SSH key
+        uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.KAMAL_SSH_PRIVATE_KEY }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Write config/master.key for .kamal/secrets
+        env:
+          RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
+        run: |
+          umask 077
+          printf '%s' "$RAILS_MASTER_KEY" > config/master.key
+
+      - name: Deploy
+        env:
+          KAMAL_REGISTRY_PASSWORD: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
+        run: bin/kamal deploy

@@ -117,6 +117,11 @@ class Task < ApplicationRecord
 
   scope :published, -> { where(published: true) }
   scope :draft, -> { where(published: false) }
+  # Failed parcels whose storage window (STORAGE_WINDOW after a failed attempt) has run out
+  # while still waiting for the customer to respond.
+  scope :storage_expired, ->(now = Time.current) {
+    where(status: :failed, awaiting_customer_response: true).where(stored_until: ..now)
+  }
 
   validates :package_type, presence: true
   validates :task_type, presence: true
@@ -322,24 +327,30 @@ class Task < ApplicationRecord
       transitions from: :postponed, to: :pending
     end
 
-    event :ship do
-      transitions from: :pending, to: :in_transit, after: :notify_customer_shipped
+    # Side effects are event-level `after` callbacks: AASM runs those once the new status is set
+    # and saved. As transition `after` callbacks they ran before the status changed, so
+    # StatusChanged saw old == new status and silently sent nothing.
+    event :ship, after: :notify_customer_shipped do
+      transitions from: :pending, to: :in_transit
     end
 
-    event :deliver do
-      transitions from: :in_transit, to: :delivered, after: :notify_customer_delivered
+    event :deliver, after: :notify_customer_delivered do
+      transitions from: :in_transit, to: :delivered
     end
 
-    event :mark_failed do
-      transitions from: [ :postponed, :pending, :in_transit ], to: :failed, after: [ :notify_customer_failed, :handle_failed_attempt ]
+    # handle_failed_attempt also runs after the status is saved, so its return_to_sender! after
+    # the last allowed attempt moves the parcel from failed to returned instead of being
+    # overwritten with "failed" when the event saves.
+    event :mark_failed, after: [ :notify_customer_failed, :handle_failed_attempt ] do
+      transitions from: [ :postponed, :pending, :in_transit ], to: :failed
     end
 
-    event :return_to_sender do
-      transitions from: [ :failed, :in_transit ], to: :returned, after: :notify_customer_returned
+    event :return_to_sender, after: :notify_customer_returned do
+      transitions from: [ :failed, :in_transit ], to: :returned
     end
 
-    event :retry_delivery do
-      transitions from: [ :failed, :returned ], to: :in_transit, after: :notify_customer_retry
+    event :retry_delivery, after: :notify_customer_retry do
+      transitions from: [ :failed, :returned ], to: :in_transit
     end
   end
 
@@ -356,6 +367,29 @@ class Task < ApplicationRecord
   def begin_retry_after_customer_response!
     update!(awaiting_customer_response: false, stored_until: nil)
     retry_delivery! if may_retry_delivery?
+  end
+
+  # Called by ParcelStorageExpiryJob once stored_until has passed with no customer response.
+  # Uses the same return path as the last allowed failed attempt: clear the storage hold and
+  # return_to_sender!, whose callback notifies the customer, messenger and sender.
+  # Returns true when the parcel was returned, false when nothing needed doing.
+  def expire_storage!(now: Time.current)
+    with_lock do
+      return false unless failed? && awaiting_customer_response? && stored_until.present? && stored_until <= now
+
+      expired_at = stored_until
+      update!(awaiting_customer_response: false, stored_until: nil)
+      record_tracking_event!(
+        title: "Storage Period Expired",
+        event_type: "storage_expired",
+        status: "returned",
+        description: "No customer response by #{expired_at.strftime('%B %d, %Y %I:%M %p %Z')}; returning to sender",
+        occurred_at: now,
+        metadata: { stored_until: expired_at.iso8601 }
+      )
+      return_to_sender!
+      true
+    end
   end
 
   # Turbo Streams: broadcast task list updates
