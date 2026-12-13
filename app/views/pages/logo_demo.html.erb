@@ -5,17 +5,21 @@
 <% end %>
 
 <%
+  # Build the ERB snippets shown on the page without writing ERB tags inside
+  # this code block: a literal tag here would end the block early.
+  erb_snippet = ->(code) { "<" + "%= #{code} %" + ">" }
+
   logo_sizes = [
-    { size: "sm", label: "Small (32px)", snippet: "<%= render 'shared/logo', size: 'sm' %>" },
-    { size: nil, label: "Medium (40px) - Default", snippet: "<%= render 'shared/logo' %>" },
-    { size: "lg", label: "Large (56px)", snippet: "<%= render 'shared/logo', size: 'lg' %>" },
-    { size: "xl", label: "Extra Large (80px)", snippet: "<%= render 'shared/logo', size: 'xl' %>" }
+    { size: "sm", label: "Small (32px)", snippet: erb_snippet.call("render 'shared/logo', size: 'sm'") },
+    { size: nil, label: "Medium (40px) - Default", snippet: erb_snippet.call("render 'shared/logo'") },
+    { size: "lg", label: "Large (56px)", snippet: erb_snippet.call("render 'shared/logo', size: 'lg'") },
+    { size: "xl", label: "Extra Large (80px)", snippet: erb_snippet.call("render 'shared/logo', size: 'xl'") }
   ]
 
   logo_variants = [
-    { label: "Icon + Text (Default)", snippet: "<%= render 'shared/logo', text: true %>", options: { text: true } },
-    { label: "Icon Only", snippet: "<%= render 'shared/logo', text: false %>", options: { text: false } },
-    { label: "Non-clickable", snippet: "<%= render 'shared/logo', link: false %>", options: { link: false } }
+    { label: "Icon + Text (Default)", snippet: erb_snippet.call("render 'shared/logo', text: true"), options: { text: true } },
+    { label: "Icon Only", snippet: erb_snippet.call("render 'shared/logo', text: false"), options: { text: false } },
+    { label: "Non-clickable", snippet: erb_snippet.call("render 'shared/logo', link: false"), options: { link: false } }
   ]
 
   color_swatches = [
@@ -88,7 +92,7 @@
       </div>
     </div>
     <p class="logo-demo__brand-label">
-      <code><%= h("<%= render 'shared/brand_bar' %>") %></code>
+      <code><%= erb_snippet.call("render 'shared/brand_bar'") %></code>
     </p>
   </section>
 
@@ -123,18 +127,18 @@
 
       <h3>Usage Examples</h3>
       <ul>
-        <li><code><%= h("<%= render 'shared/logo' %>") %></code> - Default logo</li>
-        <li><code><%= h("<%= render 'shared/logo', size: 'sm' %>") %></code> - Small</li>
-        <li><code><%= h("<%= render 'shared/logo', size: 'lg' %>") %></code> - Large</li>
-        <li><code><%= h("<%= render 'shared/logo', text: false %>") %></code> - Icon only</li>
-        <li><code><%= h("<%= render 'shared/logo', link: false %>") %></code> - Non-clickable</li>
+        <li><code><%= erb_snippet.call("render 'shared/logo'") %></code> - Default logo</li>
+        <li><code><%= erb_snippet.call("render 'shared/logo', size: 'sm'") %></code> - Small</li>
+        <li><code><%= erb_snippet.call("render 'shared/logo', size: 'lg'") %></code> - Large</li>
+        <li><code><%= erb_snippet.call("render 'shared/logo', text: false") %></code> - Icon only</li>
+        <li><code><%= erb_snippet.call("render 'shared/logo', link: false") %></code> - Non-clickable</li>
       </ul>
 
       <h3>Where to Add</h3>
       <ul>
         <li>Sidebar: <code>app/views/shared/_sidebar.html.erb</code></li>
         <li>Topbar: <code>app/views/shared/_topbar.html.erb</code></li>
-        <li>Mobile: <code><%= h("<%= render 'shared/brand_bar' %>") %></code></li>
+        <li>Mobile: <code><%= erb_snippet.call("render 'shared/brand_bar'") %></code></li>
         <li>Login: <code>app/views/sessions/new.html.erb</code></li>
       </ul>
     </div>
@@ -147,7 +151,7 @@
       <li><strong>Replace logo files</strong> in <code>/public/</code></li>
       <li><strong>Update logo text</strong> in <code>_logo.html.erb</code></li>
       <li><strong>Add to sidebar/topbar</strong> in your layout</li>
-      <li><strong>Test on mobile</strong> using <code><%= h("<%= render 'shared/brand_bar' %>") %></code></li>
+      <li><strong>Test on mobile</strong> using <code><%= erb_snippet.call("render 'shared/brand_bar'") %></code></li>
       <li><strong>Customize colors</strong> in <code>logo.css</code></li>
     </ol>
     <p class="logo-demo__guide-note">
