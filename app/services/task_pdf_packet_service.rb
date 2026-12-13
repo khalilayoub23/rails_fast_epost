@@ -339,7 +339,8 @@ class TaskPdfPacketService
       shipper_phone: sender_phone_value(sender, customer),
       carrier_signature: carrier_signature_data_url,
       sender_signature: sender_signature_data_url,
-      recipient_signature: recipient_signature_data_url || sender_signature_data_url || carrier_signature_data_url,
+      # Only the recipient's own signature goes in the recipient box; it stays empty until they sign.
+      recipient_signature: recipient_signature_data_url,
       invoice_number: "INV-#{task.barcode}",
       payment_reference: payment_reference,
       payment_amount_cents: payment&.amount_cents,
