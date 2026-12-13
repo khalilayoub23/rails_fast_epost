@@ -117,6 +117,8 @@ group :test do
   # Go back to a released version once one includes it.
   gem "capybara", github: "teamcapybara/capybara", ref: "d9ae2d5b49aa0849205a86d2ac104cc4126e42c5"
   gem "selenium-webdriver"
+  # Minitest 6 moved Minitest::Mock and #stub into this gem; the tests require "minitest/mock".
+  gem "minitest-mock"
 
   # Rails controller testing helpers (assigns, assert_template, etc.)
   gem "rails-controller-testing"
