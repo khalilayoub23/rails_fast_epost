@@ -1,7 +1,7 @@
 source "https://rubygems.org"
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
-gem "rails", "~> 8.0.1"
+gem "rails", "~> 8.1.4"
 # The modern asset pipeline for Rails [https://github.com/rails/propshaft]
 gem "propshaft"
 # Use postgresql as the database for Active Record
@@ -113,7 +113,9 @@ end
 
 group :test do
   # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
-  gem "capybara"
+  # Capybara 3.40.0 (latest release) fails on Chrome 158+ in reset!; this commit on master has the fix.
+  # Go back to a released version once one includes it.
+  gem "capybara", github: "teamcapybara/capybara", ref: "d9ae2d5b49aa0849205a86d2ac104cc4126e42c5"
   gem "selenium-webdriver"
 
   # Rails controller testing helpers (assigns, assert_template, etc.)
