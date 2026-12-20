@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
-    "@stripe/stripe-js": "^4.0.0",
+    "@stripe/stripe-js": "^10.5.1",
     "puppeteer": "^23.9.0"
   },
   "scripts": {
