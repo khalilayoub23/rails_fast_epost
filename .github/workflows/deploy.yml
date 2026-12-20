@@ -33,7 +33,7 @@ jobs:
 
     steps:
       - name: Checkout the commit CI tested
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
@@ -48,12 +48,12 @@ jobs:
         uses: ./.github/actions/setup-rails
 
       - name: Load the deploy SSH key
-        uses: webfactory/ssh-agent@v0.9.1
+        uses: webfactory/ssh-agent@v0.10.0
         with:
           ssh-private-key: ${{ secrets.KAMAL_SSH_PRIVATE_KEY }}
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Write config/master.key for .kamal/secrets
         env:
